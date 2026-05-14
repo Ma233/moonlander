@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+
+# Editor and local environment files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# QMK/ZSA build output
+.build/
+build/
+*.elf
+*.hex
+*.bin
+*.uf2
+*.eep
+*.map
+*.sym
+*.lst
+*.lss
+*.o
+*.d
+
+# Generated checksums and logs
+*.md5
+*.sha256
+*.log
