@@ -1,12 +1,10 @@
 # Moonlander Mouse Layer
 
-> This project was generated with Codex, comes with no warranty or responsibility, and is offered on a good-luck basis.
+[中文文档](README.zh.md)
 
-This repository contains a ZSA Moonlander keymap exported from Oryx and extended with a small QMK customization for macOS.
+ZSA Moonlander keymap exported from Oryx, with one small macOS helper: the firmware sends `F17` when layer 1 turns on and `F18` when it turns off. Hammerspoon uses those keys to show or hide a mouse spotlight overlay.
 
 Oryx layout: <https://configure.zsa.io/moonlander/layouts/Kvznl/latest/0>
-
-The keyboard sends `F17` when layer 1 becomes active and `F18` when layer 1 becomes inactive. A companion Hammerspoon script listens for those keys and shows a mouse spotlight overlay while the layer is active.
 
 ```mermaid
 sequenceDiagram
@@ -22,46 +20,33 @@ sequenceDiagram
     Hammerspoon->>Hammerspoon: hide mouse spotlight overlay
 ```
 
-## What This Customization Does
-
-- Keeps the Oryx-generated Moonlander layout in `keymap/`.
-- Uses layer 0 as the main typing layer.
-- Uses layer 1 for mouse keys, navigation, function keys, audio volume, and RGB controls.
-- Sends `F17` once when layer 1 becomes active.
-- Sends `F18` once when layer 1 becomes inactive.
-- Lets macOS react to the layer state without requiring a keyboard-specific driver.
-
-The firmware hook is implemented in `keymap/keymap.c`:
-
-```c
-layer_state_t layer_state_set_user(layer_state_t state) {
-  static bool layer1_active = false;
-  bool new_layer1_active = IS_LAYER_ON_STATE(state, 1);
-
-  if (new_layer1_active != layer1_active) {
-    tap_code(new_layer1_active ? KC_F17 : KC_F18);
-    layer1_active = new_layer1_active;
-  }
-
-  return state;
-}
-```
-
 ## Repository Layout
 
 ```text
 keymap/
-  config.h
-  keymap.c
-  keymap.json
-  rules.mk
 hammerspoon/
   moonlander-mouse-layer.lua
-manual.md
 README.md
 ```
 
-## Build
+## Avoid the Rev A / Rev B Trap
+
+Identify your Moonlander target before flashing. Put the keyboard in bootloader mode with the physical reset button, then run:
+
+```bash
+system_profiler SPUSBDataType | rg -i -A20 -B5 'moonlander|zsa|3297|2003|0483|df11|stm'
+```
+
+Use this mapping:
+
+```text
+STM32 BOOTLOADER / 0483:df11       -> zsa/moonlander/reva
+Moonlander Bootloader / 3297:2003  -> zsa/moonlander/revb
+```
+
+If `qmk flash` works once but the keyboard disappears after unplugging and reconnecting, you probably flashed the wrong revision. For `STM32 BOOTLOADER`, use `reva`.
+
+## Build and Flash
 
 Use ZSA's QMK fork because this keymap depends on ZSA/Oryx modules.
 
@@ -73,45 +58,33 @@ git submodule update --init --recursive
 qmk config user.qmk_home="$PWD"
 ```
 
-Copy this repository's keymap into the ZSA QMK tree. You can choose any simple keymap name; the examples below use `moonlander_mouse_layer`.
+Copy this keymap into the ZSA QMK tree:
 
 ```bash
 mkdir -p ~/qmk_firmware_zsa/keyboards/zsa/moonlander/keymaps/moonlander_mouse_layer
 rsync -a --delete ./keymap/ ~/qmk_firmware_zsa/keyboards/zsa/moonlander/keymaps/moonlander_mouse_layer/
 ```
 
-Compile for Moonlander Mark I / rev B:
+Compile and flash. These commands use `reva`; switch to `revb` only if your bootloader check says so.
 
 ```bash
 cd ~/qmk_firmware_zsa
-qmk compile -kb zsa/moonlander/revb -km moonlander_mouse_layer
-```
-
-If your Moonlander uses another revision, replace `zsa/moonlander/revb` with the correct target.
-
-## Flash
-
-```bash
-cd ~/qmk_firmware_zsa
-qmk flash -kb zsa/moonlander/revb -km moonlander_mouse_layer
+qmk compile -kb zsa/moonlander/reva -km moonlander_mouse_layer
+qmk flash -kb zsa/moonlander/reva -km moonlander_mouse_layer
 ```
 
 Press the Moonlander's reset button when QMK asks for bootloader mode.
 
-You can also flash the generated `.bin` file with ZSA's official flashing tools.
-
 ## Hammerspoon Setup
 
-Copy `hammerspoon/moonlander-mouse-layer.lua` into your Hammerspoon configuration and load it from `~/.hammerspoon/init.lua`:
+Copy or symlink `hammerspoon/moonlander-mouse-layer.lua` into your Hammerspoon config and load it from `~/.hammerspoon/init.lua`:
 
 ```lua
 dofile(hs.configdir .. "/moonlander-mouse-layer.lua")
 ```
 
-The script consumes `F17` and `F18` events so they do not leak into other macOS applications.
-
 ## Notes
 
-- Build output such as `.bin`, `.hex`, `.elf`, and `.build/` is intentionally ignored.
-- The Oryx-generated `keymap.json` references the `zsa/oryx` and `zsa/defaults` modules, so ZSA's QMK fork and initialized submodules are expected.
-- `F17` and `F18` are used because they are rarely bound by applications and work well as internal macOS automation triggers.
+- The script consumes `F17` and `F18` so they do not leak into other apps.
+- Build output like `.bin`, `.hex`, `.elf`, and `.build/` is ignored.
+- This repo does not install QMK or toolchains for you.
